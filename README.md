@@ -2,97 +2,128 @@
 
 When someone signs up for a service online, they take a photo of their ID card. The photo may be tilted, blurred or edited. These models find the card, straighten it, check it and read what it says.
 
+I work on this with a team. My main work is finding the card, reading the text, and moving the system to Kubernetes. It is used by MyDigitalID, Malaysia's national digital ID, and by clients in banking, government, insurance and telecom. It handles 21+ document types and thousands of checks a day.
+
+**Made with** PyTorch, YOLOv8, MobileSAM, PaddleOCR, MobileViT, OpenCV and Kubernetes
+
+![The nine steps, from preparing the data to Kubernetes](assets/overview.png)
+
+## A. Building the models
+
+### 1. Prepare the data
+
+The models learn from photos that people have labelled by hand.
+
+<p><img src="assets/data.gif" width="720" alt="Photos are collected, labelled and split"></p>
+
 <table>
-<tr><td width="120"><b>Made for</b></td><td>MyDigitalID, Malaysia's national digital ID, and clients in banking, government, insurance and telecom</td></tr>
-<tr><td width="120"><b>My part</b></td><td>Mainly finding the card and reading the text. I also contributed to the photo quality and tamper checks, and led the move to Kubernetes. The whole system is a team's work</td></tr>
-<tr><td width="120"><b>Now</b></td><td>In use, with 21+ document types and thousands of checks a day. The Kubernetes version is still in testing</td></tr>
-<tr><td width="120"><b>Made with</b></td><td>PyTorch, YOLOv8, MobileSAM, PaddleOCR, MobileViT, OpenCV, Kubernetes</td></tr>
+<tr><td width="120"><b>What I did</b></td><td>Worked on the labelling tools the team used, and built a dashboard for comparing model versions.</td></tr>
+<tr><td width="120"><b>How I did it</b></td><td>The photos are labelled in Label Studio: the card and its type, a box around each line of text, and what the text says.<br>About 90% is used for training. The rest is kept back for checking.</td></tr>
+<tr><td width="120"><b>Result</b></td><td>15,000+ training photos of 21 card types, and 57,000+ labelled lines of text</td></tr>
 </table>
 
-## The whole check
+### 2. Augment it
 
-![A sample card is found, straightened, checked and read](assets/ekyc.gif)
+Phone photos come out tilted, dark or partly covered, so the models practise on photos like that.
 
-## 1. Preparing the data
+<p><img src="assets/augment.gif" width="720" alt="One photo becomes many versions"></p>
 
-![Photos are collected, labelled and split](assets/data.gif)
+<table>
+<tr><td width="120"><b>What I did</b></td><td>Used it to train the card finder, with a colleague, and the text models.</td></tr>
+<tr><td width="120"><b>How I did it</b></td><td><b>Card finder:</b> turn up to 10°, move, scale, change the colour and light, cover a part, and put four photos together.<br><b>Text models:</b> turn up to 3°, change the colour and light, and add motion blur and noise.</td></tr>
+<tr><td width="120"><b>Result</b></td><td>Every photo looks a little different each time a model sees it</td></tr>
+</table>
 
-Each photo gets three kinds of label: where the card is and what type it is, where each line of text is, and what the text says. The card finder learned from 15,000+ photos of 21 card types, and the text reader was trained and checked on 57,000+ cut-out lines. I also worked on the labelling tools the team used for this, and built a dashboard for comparing model versions.
+### 3. Train the models
 
-## 2. Augmentation
+Each model guesses, is corrected, and tries again.
 
-![One photo becomes many versions](assets/augment.gif)
+<p><img src="assets/train.gif" width="720" alt="The guess gets closer to the correct box each round"></p>
 
-Phone photos come out tilted, dark or partly covered. So during training, each photo is changed a little every time: turned, moved, made darker, partly covered, or put together with three others. For the text, we also added motion blur and noise.
+<table>
+<tr><td width="120"><b>What I did</b></td><td>Trained the card finder with a colleague, and did most of the work on the text models.</td></tr>
+<tr><td width="120"><b>How I did it</b></td><td><b>Card finder:</b> YOLOv8, on 640 × 640 photos, for up to 300 rounds with AdamW.<br><b>Text models:</b> PP-OCRv5 mobile, one to find the lines and one to read them, both fine-tuned on ID cards.<br><b>Shape tracer:</b> MobileSAM, used as it is.</td></tr>
+<tr><td width="120"><b>Result</b></td><td>The models used in steps 5, 6 and 8</td></tr>
+</table>
 
-## 3. Finding the card
+## B. Checking a card
 
-![YOLOv8 finds the card, MobileSAM traces it, and the corners are used to straighten it](assets/find.gif)
+### 4. Check the photo
 
-| Step | Method |
-|:--|:--|
-| Find the card and its type | YOLOv8, trained on our own labelled photos |
-| Trace its exact shape | MobileSAM, used as it is, starting from the YOLO box |
-| Get the four corners | Lines fitted to the edge of the shape, and the points where they cross |
-| Straighten it | Perspective transform in OpenCV |
+A blurred or cut-off photo is caught on the phone, before it is sent.
 
-I worked on this with a colleague.
+<p><img src="assets/photo-check.gif" width="720" alt="The photo is checked for sharpness, glare and whether the whole card is in view"></p>
 
-## 4. Reading the text
+<table>
+<tr><td width="120"><b>What I did</b></td><td>Contributed. Colleagues led this part.</td></tr>
+<tr><td width="120"><b>How it works</b></td><td>A small MobileViT model that runs on the phone.</td></tr>
+<tr><td width="120"><b>Result</b></td><td>Checks for 12 kinds of photo problem</td></tr>
+</table>
 
-![Lines are found, cut out and read](assets/read.gif)
+### 5. Find the card
 
-| Step | Method |
-|:--|:--|
-| Find each line of text | PP-OCRv5 mobile detection, fine-tuned on ID cards |
-| Read each line | PP-OCRv5 mobile recognition, fine-tuned on cut-out lines |
-| Fix the usual mix-ups | Extra training examples of O and 0, I and 1, LI and U, @ and G |
+Where is the card in the photo, and what type is it?
 
-## 5. Photo quality and tamper checks
+<p><img src="assets/find.gif" width="720" alt="YOLOv8 finds the card and MobileSAM traces its shape"></p>
 
-A small MobileViT model runs on the phone and checks the photo for 12 kinds of problem. Another set of models looks for signs that a card was edited. Colleagues led both, and I contributed.
+<table>
+<tr><td width="120"><b>What I did</b></td><td>Built this with a colleague.</td></tr>
+<tr><td width="120"><b>How I did it</b></td><td>YOLOv8 finds the card and says which type it is.<br>MobileSAM starts from that box and traces the exact shape of the card.</td></tr>
+<tr><td width="120"><b>Result</b></td><td>Overlap with the true card shape, front of the card: 96.7% before, <b>98.9%</b> after (1,344 photos)<br>Wrong card type: <b>4</b> in 2,060 photos</td></tr>
+</table>
 
-## Kubernetes
+### 6. Straighten it
 
-![One container is split so that each model runs on its own](assets/kubernetes.gif)
+The card is cut out and made flat, as if it had been scanned.
 
-All the models used to run in one container. When one was busy, everything had to be copied. I led the work to split them, so each model has its own copies, its own share of GPU memory and its own health check.
+<p><img src="assets/straighten.gif" width="720" alt="The outline gives four corners, and the card is made flat"></p>
 
-- **Scaling** follows the number of requests being worked on, because by the time replies are slow, the queue is already long.
-- **Idle GPU servers** stop after one hour without traffic.
-- **Each customer** has one small folder that holds only what is different for them.
-- **Monitoring** is one page that someone who doesn't know Kubernetes can read.
-
-It runs on Alibaba Cloud, with Prometheus for the numbers. It is in a test cluster, and no customer uses it yet.
-
-## Results
-
-**Finding the card.** On the front of Malaysian ID cards, a colleague and I cut the average corner error from 84 pixels to 4.
+<table>
+<tr><td width="120"><b>What I did</b></td><td>Built this with a colleague.</td></tr>
+<tr><td width="120"><b>How I did it</b></td><td>Fit a line to each side of the traced shape. The corners are where the lines cross.<br>A perspective transform in OpenCV then makes the card flat.</td></tr>
+<tr><td width="120"><b>Result</b></td><td>Corner error, front: 84.45 pixels before, <b>4.05</b> after (1,344 photos)<br>Corner error, back: 8.84 pixels before, <b>4.91</b> after (347 photos)</td></tr>
+</table>
 
 ![Corner error from 84 to 4 pixels](assets/ekyc-corner-error.png)
 
-| Finding the card | Before | After | Tested on |
-|:--|--:|--:|:--|
-| Corner error, front of the card | 84.45 px | 4.05 px | 1,344 photos |
-| Corner error, back of the card | 8.84 px | 4.91 px | 347 photos |
-| Overlap with the true card shape, front | 96.7% | 98.9% | 1,344 photos |
-| Wrong card type | | 4 | 2,060 photos |
+### 7. Look for edits
 
-**Reading the text.** Fine-tuning took correct ID fields from 95% to 98.8%.
+Has someone changed the photo or the text on the card?
 
-| Reading the text | Result | Tested on |
-|:--|--:|:--|
-| Text boxes that were right (precision) | 99.6% | 949 photos not used in training |
-| Text lines that were found (recall) | 99.6% | the same 949 photos |
+<p><img src="assets/edit-check.gif" width="720" alt="The card is checked for signs of editing"></p>
 
-**Handling more people at once.** All three tests used the same three GPU servers, with 40 users at the same time and no errors.
+<table>
+<tr><td width="120"><b>What I did</b></td><td>Contributed one version of a model. A colleague built the main one.</td></tr>
+<tr><td width="120"><b>How it works</b></td><td>A set of models looks at the photo and the text areas of the card.</td></tr>
+<tr><td width="120"><b>Result</b></td><td>Shows if the photo or a text area looks changed</td></tr>
+</table>
+
+### 8. Read the text
+
+The name, card number and other details are turned into text.
+
+<p><img src="assets/read.gif" width="720" alt="Lines are found, cut out and read"></p>
+
+<table>
+<tr><td width="120"><b>What I did</b></td><td>Did most of the work on this part.</td></tr>
+<tr><td width="120"><b>How I did it</b></td><td>The first PP-OCRv5 model finds each line, and the second one reads it.<br>For letters it mixed up, such as O and 0, I and 1, LI and U, or @ and G, we added more training examples.</td></tr>
+<tr><td width="120"><b>Result</b></td><td>Fields read correctly: 95% before fine-tuning, <b>98.8%</b> after<br>Finding the lines: <b>99.6%</b> precision and <b>99.6%</b> recall, on 949 photos not used in training</td></tr>
+</table>
+
+## C. Running it for many people
+
+### 9. Kubernetes
+
+All the models used to run in one container. When one was busy, everything had to be copied.
+
+<p><img src="assets/kubernetes.gif" width="720" alt="One container is split so that each model runs on its own"></p>
+
+<table>
+<tr><td width="120"><b>What I did</b></td><td>Led the work to split it, so each model now runs on its own.</td></tr>
+<tr><td width="120"><b>How I did it</b></td><td><b>Each model</b> has its own copies, memory limit and health check.<br><b>Scaling</b> follows the number of requests being worked on, because by the time replies are slow, the queue is already long.<br><b>Idle GPU servers</b> stop after one hour without traffic.<br><b>Each customer</b> has one small folder with only what is different for them.<br><b>Monitoring</b> is one page in plain words, with Prometheus behind it.</td></tr>
+<tr><td width="120"><b>Result</b></td><td>One copy of each model: 3.92 checks per second, 95% finished within 12.7 s<br>Two copies: 7.03 checks per second, within 7.1 s<br>Four copies: <b>11.16</b> checks per second, within <b>4.4 s</b><br>Same three GPU servers, 40 users at the same time, no errors<br>Still in testing on Alibaba Cloud. No customer uses it yet.</td></tr>
+</table>
 
 ![Checks per second with 1, 2 and 4 copies](assets/ekyc-throughput.png)
 
-| Copies of each model | Checks per second | 95% finished within |
-|--:|--:|--:|
-| 1 | 3.92 | 12.7 s |
-| 2 | 7.03 | 7.1 s |
-| 4 | 11.16 | 4.4 s |
-
-<sub>The animations are illustrations with a made-up card. No real ID is shown here. The code belongs to my employer.</sub>
+<sub>The pictures are illustrations with a made-up card. No real ID is shown here. The code belongs to my employer.</sub>
