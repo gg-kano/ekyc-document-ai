@@ -8,11 +8,19 @@ This one is used by MyDigitalID, Malaysia's national digital ID, and by clients 
 
 ## What I built
 
-I built the models for four parts of this system: checking the photo, finding the card, looking for edits, and reading the text. I also lead its move to Kubernetes.
+The picture shows the steps in order. The blue ones are mine.
 
-![The whole system, with my parts marked](assets/overview.png)
+![The nine steps of a check, with the ones I built in blue](assets/overview.png)
 
-## Part 1. Checking the photo
+| Part | What I did |
+|:--|:--|
+| **Checking the photo** | Built the model that catches a bad photo on the phone, before it is sent |
+| **Finding the card** | Built the part that finds the card and makes it flat. The corner error went from 84 pixels to 4 |
+| **Reading the text** | Fine-tuned the two models that find and read the text. Fields read correctly went from 95% to 98.8% |
+| **Looking for edits** | Built a model that looks for changes to the photo and the text |
+| **Kubernetes** | Lead the move, so each model runs and grows on its own. It is being prepared for production |
+
+## Checking the photo
 
 A blurred photo is caught on the phone, before it is sent, so the person can take it again straight away.
 
@@ -28,7 +36,7 @@ One small model answers three questions at once: is there a card and which side 
 
 <p><img src="assets/photo-quality.gif" width="720" alt="A blurred photo and one with glare are taken again, and the third one is good"></p>
 
-## Part 2. Finding the card
+## Finding the card
 
 The card has to be found in the photo and made flat before anything on it can be read.
 
@@ -42,7 +50,7 @@ The card has to be found in the photo and made flat before anything on it can be
 
 ### How I did it
 
-**1. Prepare the data.** 15,000+ photos of 21 card types, each labelled with where the card is and what type it is. The lines of text are labelled too, for Part 4.
+**1. Prepare the data.** 15,000+ photos of 21 card types, each labelled with where the card is and what type it is. The lines of text are labelled too, for reading the text.
 
 <p><img src="assets/data.gif" width="720" alt="Photos are collected, labelled and split"></p>
 
@@ -62,23 +70,7 @@ The card has to be found in the photo and made flat before anything on it can be
 
 <p><img src="assets/straighten.gif" width="720" alt="Four corners are found, and the card is made flat"></p>
 
-## Part 3. Looking for edits
-
-Some people change the photo or the text on a real card. This check looks for that.
-
-<table>
-<tr><td width="120"><b>What I did</b></td><td>Built a model that looks for changes to the photo and the text.</td></tr>
-<tr><td width="120"><b>Made with</b></td><td>PyTorch</td></tr>
-<tr><td width="120"><b>Result</b></td><td>An edited card is stopped before the details on it are used</td></tr>
-</table>
-
-### How I did it
-
-The model learns from genuine cards and edited cards, then looks over the photo and the text areas of a new one. I keep the details short here, so this page does not help anyone get past the check.
-
-<p><img src="assets/tamper-check.gif" width="720" alt="A card with a changed photo is stopped"></p>
-
-## Part 4. Reading the text
+## Reading the text
 
 The name, card number and other details on the card are turned into text.
 
@@ -102,9 +94,27 @@ The name, card number and other details on the card are turned into text.
 
 <p><img src="assets/read.gif" width="720" alt="Lines are found, cut out and read"></p>
 
-## Running it all on Kubernetes
+## Looking for edits
 
-All the models used to run in one container. When one was busy, everything had to be copied.
+Some people change the photo or the text on a real card. This check looks for that.
+
+<table>
+<tr><td width="120"><b>What I did</b></td><td>Built a model that looks for changes to the photo and the text.</td></tr>
+<tr><td width="120"><b>Made with</b></td><td>PyTorch</td></tr>
+<tr><td width="120"><b>Result</b></td><td>An edited card can be stopped, even when its text reads correctly</td></tr>
+</table>
+
+### How I did it
+
+The model learns from genuine cards and edited cards, then looks over the photo and the text areas of a new one. I keep the details short here, so this page does not help anyone get past the check.
+
+<p><img src="assets/tamper-check.gif" width="720" alt="A card with a changed photo is stopped"></p>
+
+## Moving to Kubernetes
+
+All the models used to run in one container. When one was busy, everything had to be copied. In the Kubernetes version, each one runs on its own:
+
+![Photos come in, each model runs on its own, the copies share GPU servers, and everything is watched in one place](assets/kubernetes-overview.png)
 
 <table>
 <tr><td width="120"><b>What I did</b></td><td>Led the work to split it, so each model now runs on its own. It is being prepared for production.</td></tr>
